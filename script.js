@@ -7,6 +7,29 @@
 document.addEventListener('DOMContentLoaded', () => {
   const WHATSAPP_NUMERO = '5561981952874';
 
+  // Detecta e persiste origem do tráfego (Google Ads vs Site Orgânico)
+  const params = new URLSearchParams(window.location.search);
+  const isAdsParam = params.has('gclid') || params.has('gad_source') || params.has('gbraid') || params.has('wbraid') ||
+    (params.get('utm_source') || '').toLowerCase() === 'google' ||
+    (params.get('utm_medium') || '').toLowerCase() === 'cpc';
+  if (isAdsParam) {
+    sessionStorage.setItem('jb_lead_origin', 'Google Ads');
+  } else if (!sessionStorage.getItem('jb_lead_origin')) {
+    sessionStorage.setItem('jb_lead_origin', 'Site');
+  }
+  const leadOrigin = sessionStorage.getItem('jb_lead_origin') || 'Site';
+  const originTag = `[Origem: ${leadOrigin}]`;
+
+  function reportWhatsAppConversion() {
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', 'conversion', {
+        send_to: 'AW-18567582787/rnG1CNK46s4dEMOo25VF',
+        value: 100.0,
+        currency: 'BRL'
+      });
+    }
+  }
+
   // 1. Efeito de Scroll no Header
   const header = document.getElementById('header');
   if (header) {
@@ -77,7 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const defeito = getActiveVal('defeito');
       const condominio = getActiveVal('condominio');
 
-      const mensagem = `Olá, Jardim Botânico Refrigeração! Vim pelo site oficial e gostaria de agendar uma visita técnica em condomínio:
+      const mensagem = `Olá, Jardim Botânico Refrigeração! ${originTag} Gostaria de agendar uma visita técnica em condomínio:
 
 🏰 *Condomínio/Local:* ${condominio}
 ❄️ *Equipamento:* ${aparelho}
@@ -86,10 +109,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
 Gostaria de verificar a disponibilidade de horário e os procedimentos para liberação na portaria hoje.`;
 
+      reportWhatsAppConversion();
       const whatsappUrl = `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensagem)}`;
       window.open(whatsappUrl, '_blank');
     });
   }
+
+  // 4b. Tag de origem e disparo de conversão em todos os links wa.me da página
+  document.querySelectorAll('a[href*="wa.me"]').forEach(link => {
+    try {
+      const url = new URL(link.href);
+      const currentText = url.searchParams.get('text') || 'Olá! Gostaria de solicitar um atendimento.';
+      if (!currentText.includes('[Origem:')) {
+        url.searchParams.set('text', `${currentText} ${originTag}`);
+        link.href = url.toString();
+      }
+      link.addEventListener('click', reportWhatsAppConversion);
+    } catch (_) {}
+  });
 
   // 5. Suavização de Accordions FAQ
   const faqItems = document.querySelectorAll('.faq-item');
